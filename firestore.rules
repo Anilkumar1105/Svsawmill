@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Open access — login is handled client-side with fixed credentials
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

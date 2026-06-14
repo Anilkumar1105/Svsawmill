@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="theme-color" content="#0f2d1c"/>
+  <title>Sri Venkateswara Saw Mill</title>
+  <meta name="description" content="Business Management System for Sri Venkateswara Saw Mill"/>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="css/style.css"/>
+
+  <!-- Firebase (Firestore only — no Auth) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none">
+  <div class="spinner"></div>
+</div>
+
+<!-- Sidebar Overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<!-- ============================================================ -->
+<!-- LOGIN PAGE                                                    -->
+<!-- ============================================================ -->
+<div id="loginPage" class="login-page" style="display:none">
+  <div class="login-bg-pattern"></div>
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">🪚</div>
+      <div class="login-title">Sri Venkateswara Saw Mill</div>
+      <div class="login-sub">Business Management System</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input type="text" class="form-control" id="loginUsername" placeholder="Enter username" autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <div class="pwd-wrapper">
+        <input type="password" class="form-control" id="loginPassword" placeholder="Enter password" autocomplete="current-password"
+          onkeydown="if(event.key==='Enter')doLogin()"/>
+        <button class="pwd-toggle" onclick="togglePwd()" id="pwdToggle">👁️</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px">
+      <input type="checkbox" id="rememberMe" style="accent-color:var(--primary);width:16px;height:16px"/>
+      <label for="rememberMe" style="font-size:14px;color:var(--text-secondary);cursor:pointer">Remember me</label>
+    </div>
+    <button class="btn-login" onclick="doLogin()">
+      <span id="loginBtnText">Sign In</span>
+    </button>
+    <p id="loginError" style="color:#dc3545;font-size:13px;margin-top:12px;text-align:center;display:none"></p>
+    <p style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:20px">
+      🔒 Secure admin access only
+    </p>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- MAIN APP                                                      -->
+<!-- ============================================================ -->
+<div id="appPage" style="display:none;flex-direction:row;min-height:100vh">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">🪚</div>
+      <div class="brand-text">
+        <div class="brand-name">Sri Venkateswara Saw Mill</div>
+        <div class="brand-sub">Management System</div>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Main Menu</div>
+      <a class="nav-item active" data-section="dashboard" onclick="navigate('dashboard')">
+        <span class="nav-icon">📊</span> Dashboard
+      </a>
+      <div class="nav-section-label">Finance</div>
+      <a class="nav-item" data-section="credit" onclick="navigate('credit');initSection('credit')">
+        <span class="nav-icon">💰</span> Credit Amounts
+      </a>
+      <a class="nav-item" data-section="spending" onclick="navigate('spending');initSection('spending')">
+        <span class="nav-icon">💸</span> Spending Amounts
+      </a>
+      <div class="nav-section-label">Wood Operations</div>
+      <a class="nav-item" data-section="income_wood" onclick="navigate('income_wood');initSection('income_wood')">
+        <span class="nav-icon">🪵</span> Income Wood
+      </a>
+      <a class="nav-item" data-section="outgoing_wood" onclick="navigate('outgoing_wood');initSection('outgoing_wood')">
+        <span class="nav-icon">🚚</span> Outgoing Wood
+      </a>
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-item" data-section="labour" onclick="navigate('labour');initSection('labour')">
+        <span class="nav-icon">👷</span> Labour Charges
+      </a>
+      <a class="nav-item" data-section="van" onclick="navigate('van');initSection('van')">
+        <span class="nav-icon">🚐</span> Van Expenses
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-avatar">S</div>
+      <div class="user-info">
+        <div class="user-name">Suresh</div>
+        <div class="user-role">Administrator</div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()" title="Logout">⏻</button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT WRAPPER -->
+  <div class="main-wrapper" id="mainWrapper">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <button class="topbar-toggle" onclick="toggleSidebar()">☰</button>
+      <div>
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <span class="page-breadcrumb" id="pageBreadcrumb">Overview & Analytics</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-icon" id="themeToggle" onclick="toggleTheme()" title="Toggle dark mode">🌙</button>
+        <button class="btn-icon" onclick="loadAllData()" title="Refresh data">🔄</button>
+      </div>
+    </header>
+
+    <!-- PAGE SECTIONS -->
+    <main class="main-content">
+
+      <!-- ==================== DASHBOARD ==================== -->
+      <section id="section-dashboard" class="page-section active">
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+          <div class="stat-card" style="--card-accent:#1a5c38;--card-icon-bg:rgba(26,92,56,0.1)">
+            <div class="stat-icon">💰</div>
+            <div class="stat-label">Total Credit</div>
+            <div class="stat-value" id="dashTotalCredit">₹0.00</div>
+            <div class="stat-sub">All time</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#dc3545;--card-icon-bg:rgba(220,53,69,0.1)">
+            <div class="stat-icon">💸</div>
+            <div class="stat-label">Total Spending</div>
+            <div class="stat-value" id="dashTotalSpending">₹0.00</div>
+            <div class="stat-sub">All time</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#0d6efd;--card-icon-bg:rgba(13,110,253,0.1)">
+            <div class="stat-icon">📈</div>
+            <div class="stat-label">Net Profit</div>
+            <div class="stat-value" id="dashTotalProfit">₹0.00</div>
+            <div class="stat-sub">Credit − Spending</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#198754;--card-icon-bg:rgba(25,135,84,0.1)">
+            <div class="stat-icon">🪵</div>
+            <div class="stat-label">Income Wood</div>
+            <div class="stat-value" id="dashIncomeWood">0 kg</div>
+            <div class="stat-sub">Total weight received</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#d4840a;--card-icon-bg:rgba(212,132,10,0.1)">
+            <div class="stat-icon">🚚</div>
+            <div class="stat-label">Outgoing Wood</div>
+            <div class="stat-value" id="dashOutgoingWood">0 kg</div>
+            <div class="stat-sub">Total weight dispatched</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#6f42c1;--card-icon-bg:rgba(111,66,193,0.1)">
+            <div class="stat-icon">👷</div>
+            <div class="stat-label">Labour Charges</div>
+            <div class="stat-value" id="dashLabour">₹0.00</div>
+            <div class="stat-sub">All time</div>
+          </div>
+          <div class="stat-card" style="--card-accent:#20c997;--card-icon-bg:rgba(32,201,151,0.1)">
+            <div class="stat-icon">🚐</div>
+            <div class="stat-label">Van Expenses</div>
+            <div class="stat-value" id="dashVan">₹0.00</div>
+            <div class="stat-sub">All time</div>
+          </div>
+        </div>
+
+        <!-- Current Month Strip -->
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header">
+            <span>📅</span>
+            <div class="card-title">Current Month Performance</div>
+            <span class="badge badge-info" id="currentMonthLabel"></span>
+          </div>
+          <div class="card-body">
+            <div class="month-strip">
+              <div class="quick-stat">
+                <div class="quick-stat-val amount-positive" id="dashMonthCredit">₹0</div>
+                <div class="quick-stat-lbl">Month Credit</div>
+              </div>
+              <div class="quick-stat">
+                <div class="quick-stat-val amount-negative" id="dashMonthSpending">₹0</div>
+                <div class="quick-stat-lbl">Month Spending</div>
+              </div>
+              <div class="quick-stat">
+                <div class="quick-stat-val" id="dashMonthProfit">₹0</div>
+                <div class="quick-stat-lbl">Month Profit</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="charts-row">
+          <div class="card">
+            <div class="card-header">
+              <span>📊</span>
+              <div class="card-title">Monthly Credit vs Spending (Last 6 Months)</div>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" style="height:260px">
+                <canvas id="monthlyChart"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span>🥧</span>
+              <div class="card-title">Spending Breakdown</div>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" style="height:260px">
+                <canvas id="pieChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="card">
+          <div class="card-header">
+            <span>🕒</span>
+            <div class="card-title">Recent Transactions</div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Type</th><th>Date</th><th>Party</th><th>Amount</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recentTransactions">
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CREDIT ==================== -->
+      <section id="section-credit" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">💰</span>
+            <div class="card-title">Credit Amount Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('credit')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="creditModule.openAdd()">＋ Add Credit</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by name, account..." oninput="creditModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Amount</th><th>Received From</th><th>Deposited Into</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="creditTbody">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="1"><strong>TOTAL</strong></td>
+                    <td id="creditTotal" colspan="4"><strong>₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="creditInfo"></div>
+              <ul class="pagination" id="creditPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SPENDING ==================== -->
+      <section id="section-spending" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">💸</span>
+            <div class="card-title">Spending Amount Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('spending')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="spendingModule.openAdd()">＋ Add Spending</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by payee, reason..." oninput="spendingModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Amount</th><th>Paid To</th><th>Reason</th><th>Source</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="spendingTbody">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td><strong>TOTAL</strong></td>
+                    <td id="spendingTotal" colspan="5"><strong>₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="spendingInfo"></div>
+              <ul class="pagination" id="spendingPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== INCOME WOOD ==================== -->
+      <section id="section-income_wood" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">🪵</span>
+            <div class="card-title">Income Wood Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('income_wood')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="incomeWoodModule.openAdd()">＋ Add Entry</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by vehicle, customer..." oninput="incomeWoodModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Vehicle No</th><th>Customer</th><th>Weight</th><th>Rate</th><th>Amount</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="income_woodTbody">
+                  <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="2"><strong>TOTAL</strong></td>
+                    <td id="income_woodTotal" colspan="5"><strong>0 kg | ₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="income_woodInfo"></div>
+              <ul class="pagination" id="income_woodPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== OUTGOING WOOD ==================== -->
+      <section id="section-outgoing_wood" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">🚚</span>
+            <div class="card-title">Outgoing Wood Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('outgoing_wood')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="outgoingWoodModule.openAdd()">＋ Add Entry</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by vehicle, customer, type..." oninput="outgoingWoodModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Vehicle No</th><th>Customer</th><th>Wood Type</th><th>Weight</th><th>Rate</th><th>Amount</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="outgoing_woodTbody">
+                  <tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="3"><strong>TOTAL</strong></td>
+                    <td id="outgoing_woodTotal" colspan="5"><strong>0 kg | ₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="outgoing_woodInfo"></div>
+              <ul class="pagination" id="outgoing_woodPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LABOUR ==================== -->
+      <section id="section-labour" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">👷</span>
+            <div class="card-title">Labour Charges Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('labour')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="labourModule.openAdd()">＋ Add Payment</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="info-banner">
+              ℹ️ Labour payments are automatically added to Spending Amounts module.
+            </div>
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by name, reason..." oninput="labourModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Labour Name</th><th>Amount</th><th>Reason</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="labourTbody">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="1"><strong>TOTAL</strong></td>
+                    <td id="labourTotal" colspan="4"><strong>₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="labourInfo"></div>
+              <ul class="pagination" id="labourPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VAN ==================== -->
+      <section id="section-van" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <span style="font-size:20px">🚐</span>
+            <div class="card-title">Van Expenses Records</div>
+            <div class="card-actions">
+              <button class="btn-accent" onclick="showPdfModal('van')">📄 Export PDF</button>
+              <button class="btn-primary" onclick="vanModule.openAdd()">＋ Add Expense</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="info-banner">
+              ℹ️ Van expenses are automatically added to Spending Amounts module.
+            </div>
+            <div class="actions-bar">
+              <div class="search-wrapper">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" placeholder="Search by vehicle, customer, location..." oninput="vanModule.search(this.value)"/>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Vehicle</th><th>From</th><th>Customer</th><th>Fuel</th><th>Bata</th><th>Loading</th><th>Total</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="vanTbody">
+                  <tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:40px">Loading...</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="7"><strong>TOTAL EXPENSE</strong></td>
+                    <td id="vanTotal" colspan="2"><strong>₹0.00</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pagination-footer">
+              <div class="page-info" id="vanInfo"></div>
+              <ul class="pagination" id="vanPagination"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- /main-wrapper -->
+</div><!-- /appPage -->
+
+
+<!-- ============================================================ -->
+<!-- MODALS                                                        -->
+<!-- ============================================================ -->
+
+<!-- Credit Modal -->
+<div class="modal-overlay" id="creditModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span style="font-size:20px">💰</span>
+      <div class="modal-title" id="creditModalTitle">Add Credit Entry</div>
+      <button class="modal-close" onclick="closeModal('creditModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="creditDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹) *</label>
+          <input type="number" class="form-control" id="creditAmount" placeholder="0.00" step="0.01"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Received From</label>
+        <input type="text" class="form-control" id="creditFrom" placeholder="Customer / Party name"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Deposited Into Account</label>
+        <input type="text" class="form-control" id="creditDeposited" placeholder="Bank account / Cash"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('creditModal')">Cancel</button>
+      <button class="btn-primary" onclick="creditModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Spending Modal -->
+<div class="modal-overlay" id="spendingModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span style="font-size:20px">💸</span>
+      <div class="modal-title" id="spendingModalTitle">Add Spending Entry</div>
+      <button class="modal-close" onclick="closeModal('spendingModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="spendingDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹) *</label>
+          <input type="number" class="form-control" id="spendingAmount" placeholder="0.00" step="0.01"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Paid To</label>
+        <input type="text" class="form-control" id="spendingTo" placeholder="Payee name"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reason</label>
+        <input type="text" class="form-control" id="spendingReason" placeholder="Purpose of spending"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('spendingModal')">Cancel</button>
+      <button class="btn-primary" onclick="spendingModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Income Wood Modal -->
+<div class="modal-overlay" id="income_woodModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span style="font-size:20px">🪵</span>
+      <div class="modal-title" id="income_woodModalTitle">Add Income Wood Entry</div>
+      <button class="modal-close" onclick="closeModal('income_woodModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="iwDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vehicle Number</label>
+          <input type="text" class="form-control" id="iwVehicle" placeholder="e.g. AP16 TG 0036"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Customer Name</label>
+        <input type="text" class="form-control" id="iwCustomer" placeholder="Customer / supplier name"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Weight (kg) *</label>
+          <input type="number" class="form-control" id="iwWeight" placeholder="0.00" step="0.01"
+            oninput="calcAmount('iwWeight','iwRate','iwAmount')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rate (₹/kg)</label>
+          <input type="number" class="form-control" id="iwRate" placeholder="0.00" step="0.01"
+            oninput="calcAmount('iwWeight','iwRate','iwAmount')"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Amount (₹) — Auto Calculated</label>
+        <input type="number" class="form-control" id="iwAmount" placeholder="Auto" readonly style="background:var(--bg);color:var(--primary);font-weight:700"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('income_woodModal')">Cancel</button>
+      <button class="btn-primary" onclick="incomeWoodModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Outgoing Wood Modal -->
+<div class="modal-overlay" id="outgoing_woodModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span style="font-size:20px">🚚</span>
+      <div class="modal-title" id="outgoing_woodModalTitle">Add Outgoing Wood Entry</div>
+      <button class="modal-close" onclick="closeModal('outgoing_woodModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="owDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vehicle Number</label>
+          <input type="text" class="form-control" id="owVehicle" placeholder="e.g. AP16 TG 0036"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Customer Name</label>
+        <input type="text" class="form-control" id="owCustomer" placeholder="Customer name"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Wood Type</label>
+        <select class="form-control" id="owType">
+          <option value="Dust">Dust</option>
+          <option value="Firewood">Firewood</option>
+          <option value="CFT (3.25)">CFT (3.25)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Weight (kg) *</label>
+          <input type="number" class="form-control" id="owWeight" placeholder="0.00" step="0.01"
+            oninput="calcAmount('owWeight','owRate','owAmount')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rate (₹/kg)</label>
+          <input type="number" class="form-control" id="owRate" placeholder="0.00" step="0.01"
+            oninput="calcAmount('owWeight','owRate','owAmount')"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Amount (₹) — Auto Calculated</label>
+        <input type="number" class="form-control" id="owAmount" placeholder="Auto" readonly style="background:var(--bg);color:var(--accent);font-weight:700"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('outgoing_woodModal')">Cancel</button>
+      <button class="btn-primary" onclick="outgoingWoodModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Labour Modal -->
+<div class="modal-overlay" id="labourModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span style="font-size:20px">👷</span>
+      <div class="modal-title" id="labourModalTitle">Add Labour Payment</div>
+      <button class="modal-close" onclick="closeModal('labourModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="labDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹) *</label>
+          <input type="number" class="form-control" id="labAmount" placeholder="0.00" step="0.01"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Labour Name *</label>
+        <input type="text" class="form-control" id="labName" placeholder="Worker name"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reason</label>
+        <input type="text" class="form-control" id="labReason" placeholder="Work description"/>
+      </div>
+      <div style="background:rgba(26,92,56,0.07);border-radius:6px;padding:10px;font-size:12px;color:var(--text-secondary)">
+        ✅ This payment will auto-sync to Spending Amounts
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('labourModal')">Cancel</button>
+      <button class="btn-primary" onclick="labourModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Van Modal -->
+<div class="modal-overlay" id="vanModal">
+  <div class="modal-box" style="max-width:600px">
+    <div class="modal-header">
+      <span style="font-size:20px">🚐</span>
+      <div class="modal-title" id="vanModalTitle">Add Van Expense</div>
+      <button class="modal-close" onclick="closeModal('vanModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="vanDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vehicle Number</label>
+          <input type="text" class="form-control" id="vanVehicle" value="AP16 TG 0036"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">From Location</label>
+          <input type="text" class="form-control" id="vanFrom" placeholder="Departure location"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Customer Name</label>
+          <input type="text" class="form-control" id="vanCustomer" placeholder="Customer name"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Fuel Cost (₹)</label>
+          <input type="number" class="form-control" id="vanFuel" placeholder="0.00" step="0.01" oninput="calcVanTotal()"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bata / Driver Allowance (₹)</label>
+          <input type="number" class="form-control" id="vanBata" placeholder="0.00" step="0.01" oninput="calcVanTotal()"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Loading / Unloading Amount (₹)</label>
+        <input type="number" class="form-control" id="vanLoading" placeholder="0.00" step="0.01" oninput="calcVanTotal()"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Total Expense (₹) — Auto Calculated</label>
+        <input type="number" class="form-control" id="vanTotal" placeholder="Auto" readonly style="background:var(--bg);color:#dc3545;font-weight:700;font-size:16px"/>
+      </div>
+      <div style="background:rgba(26,92,56,0.07);border-radius:6px;padding:10px;font-size:12px;color:var(--text-secondary)">
+        ✅ Total expense will auto-sync to Spending Amounts
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('vanModal')">Cancel</button>
+      <button class="btn-primary" onclick="vanModule.save()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF Export Modal -->
+<div class="modal-overlay" id="pdfModal">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span style="font-size:20px">📄</span>
+      <div class="modal-title">Export PDF Report</div>
+      <button class="modal-close" onclick="closeModal('pdfModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Select Date Range</label>
+        <div class="filter-pills" id="pdfFilterPills">
+          <span class="filter-pill active" data-filter="current_month" onclick="setPdfFilter(this)">This Month</span>
+          <span class="filter-pill" data-filter="last_month" onclick="setPdfFilter(this)">Last Month</span>
+          <span class="filter-pill" data-filter="current_year" onclick="setPdfFilter(this)">This Year</span>
+          <span class="filter-pill" data-filter="last_year" onclick="setPdfFilter(this)">Last Year</span>
+          <span class="filter-pill" data-filter="all" onclick="setPdfFilter(this)">All Records</span>
+          <span class="filter-pill" data-filter="custom" onclick="setPdfFilter(this)">Custom Range</span>
+        </div>
+      </div>
+      <div id="pdfCustomRange" style="display:none;gap:12px" class="form-row">
+        <div class="form-group">
+          <label class="form-label">From Date</label>
+          <input type="date" class="form-control" id="pdfFrom"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">To Date</label>
+          <input type="date" class="form-control" id="pdfTo"/>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeModal('pdfModal')">Cancel</button>
+      <button class="btn-accent" onclick="doExportPDF()">📥 Download PDF</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- JS -->
+<script src="js/firebase-config.js"></script>
+<script src="js/app.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/modules.js"></script>
+
+<script>
+// ============================================
+// App Bootstrap
+// ============================================
+
+let _pdfTargetModule = null;
+let _pdfFilter = 'current_month';
+
+// ====== HARDCODED CREDENTIALS ======
+const ADMIN_USERNAME = 'Suresh';
+const ADMIN_PASSWORD = 'Suresh@123';
+
+window.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+
+  // Set current month label
+  const el = document.getElementById('currentMonthLabel');
+  if (el) el.textContent = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  // Check for saved credentials (Remember Me)
+  const saved = JSON.parse(localStorage.getItem('svsmLogin') || 'null');
+  if (saved) {
+    document.getElementById('loginUsername').value = saved.u || '';
+    document.getElementById('loginPassword').value = saved.p || '';
+    document.getElementById('rememberMe').checked = true;
+  }
+
+  // Check if already logged in this session
+  if (sessionStorage.getItem('svsmLoggedIn') === 'true') {
+    showAppPage();
+  } else {
+    showLoginPage();
+  }
+});
+
+// ====== LOGIN (hardcoded — no Firebase Auth) ======
+function doLogin() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  const btnText = document.getElementById('loginBtnText');
+
+  errEl.style.display = 'none';
+
+  if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+    btnText.textContent = 'Signing in...';
+    // Save remember me
+    if (document.getElementById('rememberMe').checked) {
+      localStorage.setItem('svsmLogin', JSON.stringify({ u: username, p: password }));
+    } else {
+      localStorage.removeItem('svsmLogin');
+    }
+    sessionStorage.setItem('svsmLoggedIn', 'true');
+    setTimeout(() => { showAppPage(); btnText.textContent = 'Sign In'; }, 300);
+  } else {
+    errEl.textContent = 'Invalid username or password.';
+    errEl.style.display = 'block';
+  }
+}
+
+function togglePwd() {
+  const inp = document.getElementById('loginPassword');
+  const btn = document.getElementById('pwdToggle');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁️'; }
+}
+
+async function doLogout() {
+  if (!await confirmAction('Are you sure you want to logout?')) return;
+  sessionStorage.removeItem('svsmLoggedIn');
+  showLoginPage();
+  // Clear form
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+}
+
+// ====== PDF MODAL ======
+function showPdfModal(section) {
+  _pdfTargetModule = section;
+  _pdfFilter = 'current_month';
+  // Reset pills
+  document.querySelectorAll('#pdfFilterPills .filter-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.filter === 'current_month');
+  });
+  document.getElementById('pdfCustomRange').style.display = 'none';
+  openModal('pdfModal');
+}
+
+function setPdfFilter(pill) {
+  _pdfFilter = pill.dataset.filter;
+  document.querySelectorAll('#pdfFilterPills .filter-pill').forEach(p => p.classList.remove('active'));
+  pill.classList.add('active');
+  document.getElementById('pdfCustomRange').style.display = _pdfFilter === 'custom' ? 'flex' : 'none';
+}
+
+function doExportPDF() {
+  const customFrom = document.getElementById('pdfFrom').value;
+  const customTo = document.getElementById('pdfTo').value;
+  if (_pdfFilter === 'custom' && (!customFrom || !customTo)) {
+    showToast('Validation', 'Please select both From and To dates', 'warning');
+    return;
+  }
+
+  const moduleMap = {
+    credit: creditModule,
+    spending: spendingModule,
+    income_wood: incomeWoodModule,
+    outgoing_wood: outgoingWoodModule,
+    labour: labourModule,
+    van: vanModule
+  };
+
+  const mod = moduleMap[_pdfTargetModule];
+  if (mod) {
+    mod.pdfFilter = _pdfFilter;
+    mod.exportPDF(customFrom, customTo);
+  }
+  closeModal('pdfModal');
+}
+
+// ====== KEYBOARD SHORTCUTS ======
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.show').forEach(m => {
+      m.classList.remove('show');
+      document.body.style.overflow = '';
+    });
+  }
+});
+</script>
+</body>
+</html>
